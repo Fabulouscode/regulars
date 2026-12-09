@@ -6,7 +6,7 @@ import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { AUTH_COOKIE, COOKIE_OPTS, authOk, authValue, isDemoId } from '@/lib/demo-id';
 import { dashboardDemo, demo, demoFromToken } from '@/server/context';
-import { LoyaltyError, join, leaveFeedback, redeem, runAutomations, seed, sendCampaign } from '@/server/loyalty';
+import { LoyaltyError, guestReply, join, leaveFeedback, redeem, runAutomations, seed, sendCampaign, staffReply } from '@/server/loyalty';
 import { DAY, HOUR, advance, getSetting, setSetting } from '@/server/settings';
 
 export type State = { error?: string; ok?: string; values?: Record<string, string>; review?: string } | undefined;
@@ -128,4 +128,30 @@ export async function settingsAction(_: State, form: FormData): Promise<State> {
   });
   revalidatePath('/', 'layout');
   return { ok: 'Saved.' };
+}
+
+export async function guestReplyAction(_: State, form: FormData): Promise<State> {
+  const token = String(form.get('token') ?? '');
+  const d = demoFromToken(token);
+  if (!d) return { error: 'We couldn’t find your account.' };
+  try {
+    d.run(() => guestReply(token, String(form.get('body') ?? '')));
+  } catch (e) {
+    if (e instanceof LoyaltyError) return { error: e.message, values: { body: String(form.get('body') ?? '') } };
+    throw e;
+  }
+  revalidatePath(`/me/${token}`);
+  return { ok: String(Date.now()) };
+}
+
+export async function staffReplyAction(_: State, form: FormData): Promise<State> {
+  const d = await dashboardDemo();
+  try {
+    d.run(() => staffReply(Number(form.get('customer')), String(form.get('body') ?? '')));
+  } catch (e) {
+    if (e instanceof LoyaltyError) return { error: e.message, values: { body: String(form.get('body') ?? '') } };
+    throw e;
+  }
+  revalidatePath('/dashboard', 'layout');
+  return { ok: String(Date.now()) };
 }

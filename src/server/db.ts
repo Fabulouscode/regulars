@@ -65,7 +65,8 @@ export const db = new Proxy({} as Database.Database, {
   },
 });
 
-const migrate = (d: Database.Database) => d.exec(`
+function migrate(d: Database.Database) {
+  d.exec(`
 create table if not exists settings (key text primary key, value text not null);
 create table if not exists customers (
   id integer primary key,
@@ -102,6 +103,9 @@ create table if not exists push_subscriptions (
   endpoint text not null unique, keys text not null, created_at integer not null
 );
 `);
+  const cols = (d.prepare('pragma table_info(messages)').all() as { name: string }[]).map((c) => c.name);
+  if (!cols.includes('direction')) d.exec("alter table messages add column direction text not null default 'out'");
+}
 
 export type Customer = {
   id: number; name: string; email: string; phone: string; birthday: string; consent: number;
@@ -114,6 +118,6 @@ export type Reward = {
 };
 export type Message = {
   id: number; customer_id: number; kind: string; channel: string; body: string; link: string | null;
-  link_label: string | null; at: number; campaign_id: number | null; read: number;
+  link_label: string | null; at: number; campaign_id: number | null; read: number; direction: 'in' | 'out';
 };
 export type Campaign = { id: number; name: string; body: string; offer: string; starts_at: number; ends_at: number; sent_at: number; audience: number };

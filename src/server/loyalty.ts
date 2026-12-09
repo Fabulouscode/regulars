@@ -246,9 +246,84 @@ export function seed() {
     const c = db.prepare('select joined_at from customers where id = ?').get(id) as { joined_at: number };
     send(id, 'friend_unlock', 'You’ve unlocked a new reward! Bring a friend.', Math.min(c.joined_at + 4 * DAY, at - HOUR));
   }
+  const chats: [number, string, number, string?][] = [
+    [ids[3], 'Can I book a table for 6 this Saturday evening?', 40 * 60_000],
+    [ids[9], 'Do you do small chops for birthdays? About 30 guests.', 3 * HOUR],
+    [ids[1], 'The suya was amazing last night, thank you!', 26 * HOUR, 'Thank you so much! We’ve passed it on to the grill team. See you soon 🙏'],
+    [ids[14], 'STOP', 3 * DAY],
+  ];
+  for (const [id, body, ago, answer] of chats) {
+    received(id, body, at - ago);
+    if (STOP.test(body)) {
+      db.prepare('update customers set consent = 0 where id = ?').run(id);
+      db.prepare("update messages set read = 1 where customer_id = ? and direction = 'in'").run(id);
+      send(id, 'stop_ack', 'You won’t receive offers any more.', at - ago);
+    }
+    if (answer) {
+      db.prepare("update messages set read = 1 where customer_id = ? and direction = 'in'").run(id);
+      send(id, 'staff_reply', answer, at - ago + 20 * 60_000);
+    }
+  }
 }
 
 export function ensureSeeded() {
   const { n } = db.prepare('select count(*) n from customers').get() as { n: number };
   if (!n) seed();
 }
+
+// ---------- two-way messages ----------
+const STOP = /^\s*(stop|unsubscribe|stop offers)\s*[.!]?\s*$/i;
+const START = /^\s*(start|subscribe|start offers)\s*[.!]?\s*$/i;
+
+function received(customerId: number, body: string, at: number) {
+  db.prepare("insert into messages (customer_id, kind, channel, body, at, direction, read) values (?, 'reply', 'sms', ?, ?, 'in', 0)").run(customerId, body, at);
+}
+
+export function guestReply(token: string, raw: string, at = now()) {
+  const c = customerByToken(token);
+  if (!c) throw new LoyaltyError('We couldn’t find your account.');
+  const body = raw.trim().replace(/\s+/g, ' ').slice(0, 500);
+  if (!body) throw new LoyaltyError('Write a message first.');
+  const { n } = db.prepare("select count(*) n from messages where customer_id = ? and direction = 'in' and at > ?").get(c.id, at - 10 * 60_000) as { n: number };
+  if (n >= 20) throw new LoyaltyError('You’ve sent a lot of messages. Please wait a few minutes.');
+  received(c.id, body, at);
+  const r = getSetting('restaurant');
+  if (STOP.test(body)) {
+    db.prepare('update customers set consent = 0 where id = ?').run(c.id);
+    db.prepare("update messages set read = 1 where customer_id = ? and direction = 'in'").run(c.id);
+    send(c.id, 'stop_ack', `You won’t receive offers from ${r.name} any more. Your rewards still work. Reply START to get offers again.`, at);
+  } else if (START.test(body)) {
+    db.prepare('update customers set consent = 1 where id = ?').run(c.id);
+    db.prepare("update messages set read = 1 where customer_id = ? and direction = 'in'").run(c.id);
+    send(c.id, 'start_ack', `Welcome back! You’ll get offers from ${r.name} again. Reply STOP at any time.`, at);
+  }
+}
+
+export function staffReply(customerId: number, raw: string, at = now()) {
+  const body = raw.trim().slice(0, 500);
+  if (!body) throw new LoyaltyError('Write a reply first.');
+  const c = db.prepare('select id from customers where id = ?').get(customerId);
+  if (!c) throw new LoyaltyError('Customer not found.');
+  db.prepare("update messages set read = 1 where customer_id = ? and direction = 'in'").run(customerId);
+  send(customerId, 'staff_reply', body, at);
+}
+
+export function conversations() {
+  return db.prepare(`select c.id, c.name, c.consent, c.demo,
+      (select body from messages m where m.customer_id = c.id and m.at <= ? order by m.at desc, m.id desc limit 1) last_body,
+      (select direction from messages m where m.customer_id = c.id and m.at <= ? order by m.at desc, m.id desc limit 1) last_direction,
+      (select max(at) from messages m where m.customer_id = c.id and m.direction = 'in' and m.at <= ?) last_in,
+      (select count(*) from messages m where m.customer_id = c.id and m.direction = 'in' and m.read = 0 and m.at <= ?) unread
+    from customers c where exists (select 1 from messages m where m.customer_id = c.id and m.direction = 'in' and m.at <= ?)
+    order by unread > 0 desc, last_in desc`).all(now(), now(), now(), now(), now()) as { id: number; name: string; consent: number; demo: number; last_body: string; last_direction: string; last_in: number; unread: number }[];
+}
+
+export function conversation(customerId: number) {
+  const c = db.prepare('select * from customers where id = ?').get(customerId) as Customer | undefined;
+  if (!c) return null;
+  db.prepare("update messages set read = 1 where customer_id = ? and direction = 'in' and at <= ?").run(customerId, now());
+  const messages = db.prepare('select * from messages where customer_id = ? and at <= ? order by at, id').all(customerId, now()) as Message[];
+  return { customer: c, messages };
+}
+
+export const unreadCount = () => (db.prepare("select count(*) n from messages where direction = 'in' and read = 0 and at <= ?").get(now()) as { n: number }).n;

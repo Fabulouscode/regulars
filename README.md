@@ -38,6 +38,15 @@ birthday, friend joined, campaign) then appears on their phone, including ones t
 this works only after adding the app to the home screen (iOS 16.4+). Keys are generated into `.data/vapid.json`;
 set `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` to keep subscriptions across redeploys.
 
+## Replies and referrals
+
+Guests can reply to any message (with quick replies for booking a table and the menu). Replies land in the dashboard
+**Inbox**, staff answer there, and the guest gets the answer as a message and a notification. Replying STOP turns offers
+off; START turns them back on.
+
+After their first visit, guests get an invite card: share by WhatsApp, the phone's share sheet or a copied link, or
+show a QR code a friend scans at the table. Both get the bring-a-friend reward when the friend joins.
+
 ## Showing it
 
 1. Open `/dashboard` on your laptop. For a phone to scan the QR code, open the dashboard through an address
@@ -52,5 +61,5 @@ set `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` to keep subscriptions across rede
 ## Test
 
 ```bash
-BASE_URL=http://localhost:3000 DEMO_PASSWORD=... npm run test:demo   # the whole story, 30 checks
+BASE_URL=http://localhost:3000 DEMO_PASSWORD=... npm run test:demo   # the whole story, 40 checks
 ```

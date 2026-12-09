@@ -97,6 +97,34 @@ try {
   await go(dash, '/dashboard');
   check('dashboard shows Emily joining', (await dash.$eval('[data-feed]', (e) => e.innerText)).includes('Emily Johnson'));
 
+  check('invite card is locked before the first visit', !!(await emily.$('[data-invite-card=locked]')));
+  await click(emily, 'Book a table');
+  await emily.waitForSelector('[data-message=reply]', { timeout: 10000 }).catch(() => {});
+  check('guest can reply from their phone', !!(await emily.$('[data-message=reply]')));
+  await go(dash, '/dashboard');
+  const badge = await dash.$eval('[data-unread]', (e) => e.textContent).catch(() => '');
+  check('dashboard shows unread replies', Number(badge) >= 1, badge);
+  await go(dash, '/dashboard/inbox');
+  check('newest reply is at the top of the inbox', (await dash.$eval('[data-conversations] li', (e) => e.innerText)).includes('Emily Johnson'));
+  await shot(dash, '06b-inbox');
+  await dash.type('[data-staff-reply] textarea', 'Yes! Your table for Saturday at 7 PM is booked.');
+  await click(dash, 'Send'); await wait(2000);
+  await go(emily, meUrl);
+  check('guest sees the staff reply', (await kinds(emily)).includes('staff_reply'));
+  let replyNote = [];
+  for (let i = 0; i < 20 && !replyNote.length; i++) {
+    await wait(1000);
+    replyNote = (await phone.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => n.body))).filter((b) => b.includes('Saturday at 7 PM'));
+  }
+  check('staff reply arrives as a phone notification', replyNote.length > 0);
+  await click(emily, 'STOP offers');
+  await emily.waitForSelector('[data-message=stop_ack]', { timeout: 10000 }).catch(() => {});
+  check('replying STOP unsubscribes from offers', !!(await emily.$('[data-message=stop_ack]')));
+  await click(emily, 'START offers');
+  await emily.waitForSelector('[data-message=start_ack]', { timeout: 10000 }).catch(() => {});
+  check('replying START subscribes again', !!(await emily.$('[data-message=start_ack]')));
+  await shot(emily, '05b-chat');
+
   await clock(dash, '+2 hours');
   let shown = [];
   for (let i = 0; i < 20 && !shown.length; i++) {
@@ -128,6 +156,10 @@ try {
   await go(emily, meUrl);
   const k = await kinds(emily);
   check('visit thanks and bring-a-friend unlocked', k.includes('visit') && k.includes('friend_unlock'), k.join(','));
+  check('invite card unlocks with WhatsApp sharing', !!(await emily.$('[data-invite-card=open]')) && decodeURIComponent(await emily.$eval('[data-whatsapp]', (e) => e.href)).includes('ref='));
+  await click(emily, 'Show code');
+  check('invite code can be scanned at the table', !!(await emily.$('[data-invite-qr] svg')));
+  await shot(emily, '07b-invite');
   const invite = await emily.$eval('[data-invite]', (e) => e.href);
   await shot(emily, '07-friend-unlock');
 

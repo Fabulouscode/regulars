@@ -6,6 +6,11 @@ import { AutoRefresh } from '@/components/auto-refresh';
 import { ShareLink } from '@/components/share-link';
 import { InstallPrompt } from '@/components/install-prompt';
 import { NotifyButton } from '@/components/notify-button';
+import { InviteCard } from '@/components/invite-card';
+import { ReplyBox } from '@/components/reply-box';
+import { ScrollToEnd } from '@/components/scroll-to-end';
+import QRCode from 'qrcode';
+import { db } from '@/server/db';
 import { vapidPublicKey } from '@/server/push';
 import { dateShort, first, time } from '@/lib/format';
 import { demoFromToken } from '@/server/context';
@@ -30,11 +35,17 @@ export async function generateMetadata({ params }: { params: Promise<{ token: st
 export default async function Me({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ welcome?: string }> }) {
   const { token } = await params;
   const d = demoFromToken(token);
-  const data = d?.run(() => ({ box: inbox(token), r: getSetting('restaurant') }));
+  const data = d?.run(() => {
+    const box = inbox(token);
+    const invited = box ? (db.prepare('select count(*) n from customers where referred_by = ?').get(box.customer.id) as { n: number }).n : 0;
+    return { box, r: getSetting('restaurant'), invited };
+  });
   if (!data?.box) notFound();
   const { customer: c, messages, rewards, now } = data.box;
-  const { r } = data;
+  const { r, invited } = data;
   const base = await origin();
+  const inviteUrl = `${base}/join?d=${d!.id}&ref=${c.referral_code}`;
+  const inviteQr = await QRCode.toString(inviteUrl, { type: 'svg', margin: 0, color: { dark: '#1c1410', light: '#ffffff' } });
   const open = rewards.filter((w) => !w.redeemed_at && w.expires_at >= now);
   const welcome = (await searchParams).welcome === '1';
 
@@ -69,19 +80,23 @@ export default async function Me({ params, searchParams }: { params: Promise<{ t
             </section>
           )}
 
+          <InviteCard url={inviteUrl} qr={inviteQr} restaurant={r.name} offer={r.friendOffer} points={c.points} needed={r.friendAt} invited={invited} />
+
           <section className="space-y-3 px-4 py-4" aria-label="Messages">
             {welcome && messages.length <= 1 && <p className="text-center text-xs text-zinc-500">You’re in, {first(c.name)}! Your messages from {r.name} appear here.</p>}
             {messages.map((m) => (
-              <div key={m.id} className="pop-in max-w-[88%] rounded-2xl rounded-tl-md bg-white px-4 py-3 text-[15px] leading-snug shadow-sm" data-message={m.kind}>
+              <div key={m.id} className={`pop-in max-w-[88%] rounded-2xl px-4 py-3 text-[15px] leading-snug shadow-sm ${m.direction === 'in' ? 'ml-auto rounded-tr-md bg-ember-600 text-white' : 'rounded-tl-md bg-white'}`} data-message={m.kind}>
                 <p>{m.body}</p>
                 {m.link && (m.kind === 'friend_unlock'
                   ? <ShareLink url={base + m.link} label={m.link_label ?? 'Share'} />
                   : <Link href={m.link} className="mt-2.5 flex items-center justify-center gap-1.5 rounded-xl bg-ember-600 py-2.5 text-sm font-semibold text-white"><Star className="size-4" />{m.link_label}</Link>)}
-                <p className="mt-1.5 text-right text-[11px] text-zinc-400">{dateShort(m.at)} · {time(m.at)}</p>
+                <p className={`mt-1.5 text-right text-[11px] ${m.direction === 'in' ? 'text-white/70' : 'text-zinc-400'}`}>{dateShort(m.at)} · {time(m.at)}</p>
               </div>
             ))}
+            <ScrollToEnd count={messages.length} />
           </section>
         </div>
+        <ReplyBox token={token} subscribed={!!c.consent} />
       </div>
     </main>
   );
