@@ -1,28 +1,14 @@
 'use client';
 
 import { useState } from 'react';
-import { Check, Copy, Lock, QrCode, Share2, UserPlus } from 'lucide-react';
+import { Check, Copy, QrCode, Share2, UserPlus } from 'lucide-react';
 
-type Props = { url: string; qr: string; restaurant: string; offer: string; points: number; needed: number; invited: number };
+type Props = { url: string; qr: string; restaurant: string; offer: string; joined: number; visited: number };
 
-export function InviteCard({ url, qr, restaurant, offer, points, needed, invited }: Props) {
+export function InviteCard({ url, qr, restaurant, offer, joined, visited }: Props) {
   const [copied, setCopied] = useState(false);
   const [showQr, setShowQr] = useState(false);
-  const unlocked = points >= needed;
-  const text = `Join me at ${restaurant}! Sign up with my link and we both get ${offer}: ${url}`;
-
-  if (!unlocked) {
-    return (
-      <section className="mx-4 mt-4 flex items-center gap-3 rounded-2xl bg-white p-4 ring-1 ring-zinc-200" data-invite-card="locked">
-        <span className="grid size-10 shrink-0 place-items-center rounded-full bg-zinc-100 text-zinc-400"><Lock className="size-4" /></span>
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold">Bring a friend, you both get {offer}</p>
-          <p className="mt-0.5 text-xs text-zinc-500">Unlocks after your first visit · {points} of {needed} points</p>
-          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-zinc-100"><div className="h-full rounded-full bg-ember-500" style={{ width: `${Math.min(100, (points / needed) * 100)}%` }} /></div>
-        </div>
-      </section>
-    );
-  }
+  const text = `Join me at ${restaurant}! Sign up with my link and get ${offer} on your first visit: ${url}`;
 
   async function share() {
     if (navigator.share) {
@@ -42,7 +28,7 @@ export function InviteCard({ url, qr, restaurant, offer, points, needed, invited
         <span className="grid size-10 shrink-0 place-items-center rounded-full bg-ember-50 text-ember-600"><UserPlus className="size-5" /></span>
         <div className="min-w-0">
           <p className="text-sm font-semibold">Bring a friend, you both get {offer}</p>
-          <p className="mt-0.5 text-xs text-zinc-500">{invited ? `${invited} friend${invited === 1 ? ' has' : 's have'} joined with your link.` : 'Send your link, or let them scan your code at the table.'}</p>
+          <p className="mt-0.5 text-xs text-zinc-500">They get it on their first visit. When they come in, you get it too.</p>
         </div>
       </div>
       <div className="mt-3 grid grid-cols-2 gap-2">
@@ -61,6 +47,11 @@ export function InviteCard({ url, qr, restaurant, offer, points, needed, invited
           <div className="mx-auto w-44 rounded-xl bg-white p-3 ring-1 ring-zinc-200" dangerouslySetInnerHTML={{ __html: qr }} />
           <p className="mt-2 text-xs text-zinc-500">Your friend scans this with their phone camera.</p>
         </div>
+      )}
+      {joined > 0 && (
+        <p className="mt-3 rounded-xl bg-zinc-50 px-3 py-2 text-center text-xs text-zinc-600" data-invite-stats>
+          <b className="text-zinc-900">{joined}</b> friend{joined === 1 ? '' : 's'} joined · <b className="text-zinc-900">{visited}</b> visited{joined > visited ? ` · ${joined - visited} reward${joined - visited === 1 ? '' : 's'} on the way` : ''}
+        </p>
       )}
       <a href={url} className="mt-3 block truncate text-center text-[11px] text-ember-700" data-invite>{url}</a>
     </section>

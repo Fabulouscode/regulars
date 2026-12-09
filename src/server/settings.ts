@@ -9,7 +9,6 @@ export type Restaurant = {
   birthdayOffer: string;
   reviewUrl: string;
   pointsPerVisit: number;
-  friendAt: number;
   friendOffer: string;
 };
 
@@ -22,8 +21,7 @@ const DEFAULTS = {
     birthdayOffer: 'a free dessert',
     reviewUrl: 'https://www.google.com/maps',
     pointsPerVisit: 10,
-    friendAt: 10,
-    friendOffer: '20% off when you dine together',
+    friendOffer: '20% off your meal',
   } as Restaurant,
   clock: { offset: 0 },
 };

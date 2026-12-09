@@ -48,15 +48,23 @@ export function join(input: JoinInput, at = now(), demo = false) {
   const c = reward(id, 'welcome', 'APP', `${cap(r.welcomeOffer)} on your next visit`, expires);
   send(id, 'welcome', `Welcome to ${r.name}, ${first(input.name)}! 🎉 Here's ${r.welcomeOffer} on your next visit. Show code ${c} to your server. Valid until ${day(expires)}.`, at);
   if (referrer) {
-    const fc = reward(id, 'friend', 'FRD', cap(r.friendOffer), at + 30 * DAY);
-    send(id, 'friend_welcome', `${first(referrer.name)} invited you, so you both get ${r.friendOffer}. Your code: ${fc}.`, at);
-    const rc = reward(referrer.id, 'friend', 'FRD', cap(r.friendOffer), at + 30 * DAY);
-    send(referrer.id, 'friend_joined', `${first(input.name)} just joined ${r.name} with your invite! 🙌 Enjoy ${r.friendOffer}. Your code: ${rc}.`, at);
+    const fc = reward(id, 'friend', 'FRD', `${cap(r.friendOffer)} on your first visit`, at + 30 * DAY);
+    send(id, 'friend_welcome', `${first(referrer.name)} invited you! Enjoy ${r.friendOffer} on your first visit. Your code: ${fc}.`, at);
+    send(referrer.id, 'friend_joined', `${first(input.name)} joined ${r.name} with your invite! 🙌 When they come in for their first visit, you get ${r.friendOffer}.`, at);
   }
   return token;
 }
 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+// The inviting guest is rewarded only when their friend actually comes in, not when the friend signs up.
+function rewardReferrer(friend: Customer, at: number) {
+  const kind = `friend_visited_${friend.id}`;
+  if (sentKind(friend.referred_by!, kind)) return;
+  const r = getSetting('restaurant');
+  const code = reward(friend.referred_by!, 'friend', 'FRD', `${cap(r.friendOffer)}, thanks to ${first(friend.name)}`, at + 30 * DAY);
+  send(friend.referred_by!, kind, `${first(friend.name)} just made their first visit, thanks to you! 🎁 Here's ${r.friendOffer} on your next meal. Code: ${code}.`, at);
+}
 
 export function redeem(rawCode: string, at = now()) {
   const r = getSetting('restaurant');
@@ -70,9 +78,7 @@ export function redeem(rawCode: string, at = now()) {
   if (!c.demo || row.kind !== 'campaign') {
     send(c.id, 'visit', `Thanks for coming back, ${first(c.name)}! You earned ${r.pointsPerVisit} points. You now have ${c.points}.`, at);
   }
-  if (c.points >= r.friendAt && !sentKind(c.id, 'friend_unlock') && !c.demo) {
-    send(c.id, 'friend_unlock', `You've unlocked a new reward! 🎁 Bring a friend to ${r.name} and you both get ${r.friendOffer}. Share your invite link:`, at, { link: `/join?d=${currentDemoId()}&ref=${c.referral_code}`, label: 'Share your invite' });
-  }
+  if (c.visits === 1 && c.referred_by) rewardReferrer(c, at);
   return { name: row.name, title: row.title, points: c.points };
 }
 
@@ -243,8 +249,8 @@ export function seed() {
     const friend = ids[ids.length - 1 - ids.indexOf(id)];
     if (friend === id) continue;
     db.prepare('update customers set referred_by = ? where id = ? and referred_by is null').run(id, friend);
-    const c = db.prepare('select joined_at from customers where id = ?').get(id) as { joined_at: number };
-    send(id, 'friend_unlock', 'You’ve unlocked a new reward! Bring a friend.', Math.min(c.joined_at + 4 * DAY, at - HOUR));
+    const f = db.prepare('select * from customers where id = ?').get(friend) as Customer;
+    if (f.visits > 0 && f.referred_by === id) rewardReferrer(f, Math.min(f.joined_at + 5 * DAY, at - HOUR));
   }
   const chats: [number, string, number, string?][] = [
     [ids[3], 'Can I book a table for 6 this Saturday evening?', 40 * 60_000],

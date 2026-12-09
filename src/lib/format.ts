@@ -9,4 +9,4 @@ export const KIND_LABEL: Record<string, string> = {
   friend_unlock: 'Bring-a-friend unlocked', friend_welcome: 'Invited friend joined', friend_joined: 'Friend joined', campaign: 'Campaign',
   reply: 'Replied', staff_reply: 'Staff replied', stop_ack: 'Unsubscribed from offers', start_ack: 'Resubscribed to offers',
 };
-export const kindLabel = (k: string) => KIND_LABEL[k] ?? (k.startsWith('birthday_soon') ? 'Birthday offer' : k.startsWith('birthday') ? 'Birthday greeting' : k);
+export const kindLabel = (k: string) => KIND_LABEL[k] ?? (k.startsWith('friend_visited') ? 'Friend visited · reward sent' : k.startsWith('birthday_soon') ? 'Birthday offer' : k.startsWith('birthday') ? 'Birthday greeting' : k);

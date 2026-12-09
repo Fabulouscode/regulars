@@ -97,7 +97,7 @@ try {
   await go(dash, '/dashboard');
   check('dashboard shows Emily joining', (await dash.$eval('[data-feed]', (e) => e.innerText)).includes('Emily Johnson'));
 
-  check('invite card is locked before the first visit', !!(await emily.$('[data-invite-card=locked]')));
+  check('guests can invite friends from the start', !!(await emily.$('[data-invite-card=open]')));
   await click(emily, 'Book a table');
   await emily.waitForSelector('[data-message=reply]', { timeout: 10000 }).catch(() => {});
   check('guest can reply from their phone', !!(await emily.$('[data-message=reply]')));
@@ -155,8 +155,8 @@ try {
 
   await go(emily, meUrl);
   const k = await kinds(emily);
-  check('visit thanks and bring-a-friend unlocked', k.includes('visit') && k.includes('friend_unlock'), k.join(','));
-  check('invite card unlocks with WhatsApp sharing', !!(await emily.$('[data-invite-card=open]')) && decodeURIComponent(await emily.$eval('[data-whatsapp]', (e) => e.href)).includes('ref='));
+  check('visit is thanked and points added', k.includes('visit'), k.join(','));
+  check('invite can be shared on WhatsApp', decodeURIComponent(await emily.$eval('[data-whatsapp]', (e) => e.href)).includes('ref='));
   await click(emily, 'Show code');
   check('invite code can be scanned at the table', !!(await emily.$('[data-invite-qr] svg')));
   await shot(emily, '07b-invite');
@@ -174,6 +174,15 @@ try {
   check('friend gets the shared discount', !!(await grace.$('[data-reward=friend]')));
   await go(emily, meUrl);
   check('Emily is told her friend joined', (await kinds(emily)).includes('friend_joined'));
+  check('no reward for Emily until the friend visits', !(await emily.$('[data-reward=friend]')));
+  const graceCode = await grace.$eval('[data-reward=friend] [data-code]', (e) => e.textContent);
+  await go(dash, '/dashboard/redeem');
+  await dash.type('input[name=code]', graceCode);
+  await click(dash, 'Redeem'); await dash.waitForSelector('[role=status]');
+  await go(emily, meUrl);
+  check('Emily is rewarded when her friend makes a first visit', (await kinds(emily)).some((x) => x.startsWith('friend_visited')) && !!(await emily.$('[data-reward=friend]')));
+  check('invite card shows friends joined and visited', (await emily.$eval('[data-invite-stats]', (e) => e.innerText)).includes('1 visited'));
+  await shot(emily, '07c-friend-reward');
 
   await go(dash, '/dashboard');
   await click(dash, 'Emily’s birthday'); await wait(1500);

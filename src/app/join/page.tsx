@@ -25,7 +25,7 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
           {inviter ? (
             <>
               <p className="text-sm font-semibold text-white/80">{inviter.name.split(' ')[0]} invited you</p>
-              <p className="mt-1 font-serif text-3xl leading-tight">You both get {r.friendOffer}</p>
+              <p className="mt-1 font-serif text-3xl leading-tight">Get {r.friendOffer} on your first visit</p>
               <p className="mt-2 text-sm text-white/85">Plus {r.welcomeOffer} on your next visit.</p>
             </>
           ) : (

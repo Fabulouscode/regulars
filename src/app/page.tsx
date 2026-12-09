@@ -7,7 +7,7 @@ const STEPS = [
   [Star, 'Review', 'After the meal: how was it? Happy guests go to Google; unhappy ones tell you privately.'],
   [RefreshCcw, 'Come back', 'Day 7: “We still owe you a free appetizer!”'],
   [Cake, 'Birthday', 'A dessert offer a week before, and a greeting on the day.'],
-  [UserPlus, 'Bring a friend', 'Points unlock a shared discount, and friends join too.'],
+  [UserPlus, 'Bring a friend', 'Guests invite friends by WhatsApp or QR. They’re rewarded when the friend actually comes in.'],
   [Megaphone, 'Fill slow days', 'One campaign to subscribed customers: BOGO wings, 3–6 PM.'],
 ] as const;
 
@@ -38,7 +38,8 @@ export default function Home() {
           <li>Open the dashboard on your laptop. Hand the client your phone, or let them scan the QR code with theirs.</li>
           <li>They join as a guest and get the welcome code instantly. The dashboard’s live activity updates.</li>
           <li>Press <b>+2 hours</b> on the demo clock: the feedback request arrives. Rate 5 stars to see the Google review step.</li>
-          <li>Press <b>+7 days</b>: “we still owe you” arrives. Type their code in <b>Redeem a code</b> to record the visit; the bring-a-friend reward unlocks.</li>
+          <li>Press <b>+7 days</b>: “we still owe you” arrives. Type their code in <b>Redeem a code</b> to record the visit.</li>
+          <li>On the guest’s phone, use the invite card to bring a friend. When you redeem the friend’s code, the first guest gets their reward.</li>
           <li>Use the birthday button on the clock to show the birthday treat.</li>
           <li>In <b>Campaigns</b>, send the slow-Monday offer, then move the clock forward and watch visits come in.</li>
         </ol>

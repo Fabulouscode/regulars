@@ -37,12 +37,12 @@ export default async function Me({ params, searchParams }: { params: Promise<{ t
   const d = demoFromToken(token);
   const data = d?.run(() => {
     const box = inbox(token);
-    const invited = box ? (db.prepare('select count(*) n from customers where referred_by = ?').get(box.customer.id) as { n: number }).n : 0;
-    return { box, r: getSetting('restaurant'), invited };
+    const refs = box ? db.prepare('select count(*) joined, coalesce(sum(visits > 0), 0) visited from customers where referred_by = ?').get(box.customer.id) as { joined: number; visited: number } : { joined: 0, visited: 0 };
+    return { box, r: getSetting('restaurant'), refs };
   });
   if (!data?.box) notFound();
   const { customer: c, messages, rewards, now } = data.box;
-  const { r, invited } = data;
+  const { r, refs } = data;
   const base = await origin();
   const inviteUrl = `${base}/join?d=${d!.id}&ref=${c.referral_code}`;
   const inviteQr = await QRCode.toString(inviteUrl, { type: 'svg', margin: 0, color: { dark: '#1c1410', light: '#ffffff' } });
@@ -80,7 +80,7 @@ export default async function Me({ params, searchParams }: { params: Promise<{ t
             </section>
           )}
 
-          <InviteCard url={inviteUrl} qr={inviteQr} restaurant={r.name} offer={r.friendOffer} points={c.points} needed={r.friendAt} invited={invited} />
+          <InviteCard url={inviteUrl} qr={inviteQr} restaurant={r.name} offer={r.friendOffer} joined={refs.joined} visited={refs.visited} />
 
           <section className="space-y-3 px-4 py-4" aria-label="Messages">
             {welcome && messages.length <= 1 && <p className="text-center text-xs text-zinc-500">You’re in, {first(c.name)}! Your messages from {r.name} appear here.</p>}

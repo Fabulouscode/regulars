@@ -17,7 +17,7 @@ export default async function Overview() {
   const joinUrl = `${await origin()}/join?d=${d.id}`;
   const { s, feed, r, sent } = d.run(() => ({
     s: stats(), feed: activity(10), r: getSetting('restaurant'),
-    sent: Object.fromEntries(['welcome', 'feedback', 'reminder', 'birthday%', 'friend_unlock'].map((k) => [k, count(`select count(*) n from messages where kind like '${k}' and at <= ?`)])),
+    sent: Object.fromEntries(['welcome', 'feedback', 'reminder', 'birthday%', 'friend_visited%'].map((k) => [k, count(`select count(*) n from messages where kind like '${k}' and at <= ?`)])),
   }));
   const qr = await QRCode.toString(joinUrl, { type: 'svg', margin: 0, color: { dark: '#18181b', light: '#ffffff' } });
   const max = Math.max(1, ...s.daily.map((d) => Math.max(d.joined, d.visits)));
@@ -26,7 +26,7 @@ export default async function Overview() {
     { icon: MessageSquareHeart, name: 'Feedback and Google review', when: '90 minutes after their meal', n: sent.feedback },
     { icon: RefreshCcw, name: '“We still owe you” reminder', when: 'Day 7, if the offer isn’t used', n: sent.reminder },
     { icon: Cake, name: 'Birthday treat', when: 'A week before, and on the day', n: sent['birthday%'] },
-    { icon: UserPlus, name: 'Bring a friend', when: `When they reach ${r.friendAt} points`, n: sent.friend_unlock },
+    { icon: UserPlus, name: 'Friend reward', when: 'When an invited friend makes their first visit', n: sent['friend_visited%'] },
   ];
 
   return (

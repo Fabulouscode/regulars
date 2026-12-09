@@ -17,7 +17,7 @@ export function SettingsForm({ r }: { r: Restaurant }) {
       <div className="grid gap-4 sm:grid-cols-2">{f('name', 'Restaurant name')}{f('city', 'City')}</div>
       {f('welcomeOffer', 'Welcome offer', '(after “Get …”)')}
       {f('birthdayOffer', 'Birthday offer')}
-      {f('friendOffer', 'Bring-a-friend offer')}
+      {f('friendOffer', 'Bring-a-friend reward', '(the friend gets it on their first visit; the guest who invited them gets it after)')}
       {f('reviewUrl', 'Google review link')}
       <button disabled={pending} className={btn}>Save</button>
     </form>
