@@ -1,36 +1,39 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Regulars
 
-## Getting Started
+A ConceptLab demo: turn first-time diners into regulars with one QR code on the table.
 
-First, run the development server:
+Guests scan, join, and get a welcome reward on their phone. After that the app follows up by itself:
+- feedback request after the meal (4–5 stars go to Google, 1–3 go privately to the manager)
+- a "we still owe you" reminder on day 7
+- a birthday treat a week before the birthday, and a greeting on the day
+- bring-a-friend once a guest reaches 10 points
+- slow-day campaigns, sent only to guests who agreed to offers
+
+Messages appear in the guest's phone view (`/me/<token>`); nothing is really sent by SMS or email.
+
+## Run it
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run build && npm start          # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+The SQLite database lives in `.data/regulars.db` and is created with 36 sample customers on first visit.
+Delete the file (or use **Settings → Reset demo**) to start again.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Showing it
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. Open `/dashboard` on your laptop. For a phone to scan the QR code, open the dashboard through an address
+   the phone can reach (your laptop's Wi-Fi IP, or a tunnel such as ngrok); the QR code uses that address.
+   Or set `PUBLIC_URL`.
+2. The guest joins and gets the welcome code at once; the dashboard's live activity updates.
+3. Use the **demo clock** to jump ahead: +2 hours (feedback), +7 days (reminder), the birthday button.
+4. **Redeem a code** records the visit and unlocks bring-a-friend.
+5. **Campaigns**: send the slow-day offer, then move the clock forward and watch visits come in.
+6. **Settings** renames the restaurant and its offers for each pitch.
 
-## Learn More
+## Test
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```bash
+BASE_URL=http://localhost:3000 npm run test:demo   # the whole story, 18 checks
+```
