@@ -1,6 +1,6 @@
 import 'server-only';
 import { randomBytes } from 'node:crypto';
-import { db, type Campaign, type Customer, type Message, type Reward } from './db';
+import { currentDemoId, db, type Campaign, type Customer, type Message, type Reward } from './db';
 import { DAY, HOUR, getSetting, now, setSetting } from './settings';
 
 export class LoyaltyError extends Error {}
@@ -33,7 +33,7 @@ export function join(input: JoinInput, at = now(), demo = false) {
   const existing = db.prepare('select token from customers where email = ? or phone = ?').get(email, input.phone.trim()) as { token: string } | undefined;
   if (existing && !demo) return existing.token;
   const referrer = input.ref ? db.prepare('select * from customers where referral_code = ?').get(input.ref.toUpperCase()) as Customer | undefined : undefined;
-  const token = randomBytes(9).toString('base64url');
+  const token = `${currentDemoId()}-${randomBytes(9).toString('base64url')}`;
   const info = db.prepare('insert into customers (name, email, phone, birthday, consent, token, referral_code, referred_by, joined_at, demo) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .run(input.name.trim(), email, input.phone.trim(), input.birthday, input.consent ? 1 : 0, token, pick(6), referrer?.id ?? null, at, demo ? 1 : 0);
   const id = Number(info.lastInsertRowid);
@@ -64,7 +64,7 @@ export function redeem(rawCode: string, at = now()) {
     send(c.id, 'visit', `Thanks for coming back, ${first(c.name)}! You earned ${r.pointsPerVisit} points. You now have ${c.points}.`, at);
   }
   if (c.points >= r.friendAt && !sentKind(c.id, 'friend_unlock') && !c.demo) {
-    send(c.id, 'friend_unlock', `You've unlocked a new reward! 🎁 Bring a friend to ${r.name} and you both get ${r.friendOffer}. Share your invite link:`, at, { link: `/join?ref=${c.referral_code}`, label: 'Share your invite' });
+    send(c.id, 'friend_unlock', `You've unlocked a new reward! 🎁 Bring a friend to ${r.name} and you both get ${r.friendOffer}. Share your invite link:`, at, { link: `/join?d=${currentDemoId()}&ref=${c.referral_code}`, label: 'Share your invite' });
   }
   return { name: row.name, title: row.title, points: c.points };
 }

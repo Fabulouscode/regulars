@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { FeedbackForm } from '@/components/feedback-form';
 import { first } from '@/lib/format';
+import { demoFromToken } from '@/server/context';
 import { customerByToken } from '@/server/loyalty';
 import { getSetting } from '@/server/settings';
 
@@ -10,9 +11,9 @@ export const metadata: Metadata = { title: 'Rate your visit', robots: { index: f
 
 export default async function Feedback({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const c = customerByToken(token);
-  if (!c) notFound();
-  const r = getSetting('restaurant');
+  const data = demoFromToken(token)?.run(() => ({ c: customerByToken(token), r: getSetting('restaurant') }));
+  if (!data?.c) notFound();
+  const { c, r } = data;
   return (
     <main className="min-h-dvh bg-[#1c1410] text-white">
       <div className="mx-auto max-w-md px-6 pt-12 pb-10 text-center">

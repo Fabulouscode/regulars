@@ -6,12 +6,13 @@ import { joinAction, type State } from '@/app/actions';
 
 const field = 'mt-1.5 w-full rounded-2xl border border-white/10 bg-white/5 px-4 py-3.5 text-base text-white outline-none placeholder:text-white/30 focus:border-ember-500 focus:bg-white/10';
 
-export function JoinForm({ ref_ }: { ref_: string }) {
+export function JoinForm({ ref_, demo }: { ref_: string; demo: string }) {
   const [state, action, pending] = useActionState<State, FormData>(joinAction, undefined);
   const v = state?.values ?? {};
   return (
     <form action={action} className="mt-8 space-y-4" key={JSON.stringify(v)}>
       <input type="hidden" name="ref" value={ref_} />
+      <input type="hidden" name="d" value={demo} />
       {state?.error && <p className="rounded-2xl bg-red-500/15 px-4 py-3 text-sm text-red-200" role="alert">{state.error}</p>}
       <label className="block text-sm font-medium text-white/80">Your name<input name="name" autoComplete="name" defaultValue={v.name} required className={field} placeholder="Emily Johnson" /></label>
       <label className="block text-sm font-medium text-white/80">Email<input name="email" type="email" autoComplete="email" defaultValue={v.email} required className={field} placeholder="emily@example.com" /></label>

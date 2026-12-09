@@ -3,15 +3,16 @@ import { notFound } from 'next/navigation';
 import { ArrowLeft, ExternalLink } from 'lucide-react';
 import { Card, PageHead, Pill, Stat } from '@/components/ui';
 import { dateShort, dateTime, kindLabel } from '@/lib/format';
-import { customerDetail, runAutomations } from '@/server/loyalty';
+import { customerDetail } from '@/server/loyalty';
+import { dashboardDemo } from '@/server/context';
 import { now } from '@/server/settings';
 
 export default async function CustomerPage({ params }: { params: Promise<{ id: string }> }) {
-  runAutomations();
-  const d = customerDetail(Number((await params).id));
+  const demo = await dashboardDemo();
+  const id = Number((await params).id);
+  const { d, at } = demo.run(() => ({ d: customerDetail(id), at: now() }));
   if (!d) notFound();
   const { customer: c } = d;
-  const at = now();
   return (
     <>
       <Link href="/dashboard/customers" className="mb-4 inline-flex items-center gap-1.5 text-sm text-zinc-500 hover:text-zinc-900"><ArrowLeft className="size-4" />Customers</Link>

@@ -2,12 +2,13 @@ import { Star } from 'lucide-react';
 import { Card, PageHead, Pill, Stat } from '@/components/ui';
 import { dateShort, pct } from '@/lib/format';
 import { reviews, stats } from '@/server/loyalty';
+import { dashboardDemo } from '@/server/context';
 
 export const metadata = { title: 'Feedback' };
 
-export default function Reviews() {
-  const list = reviews();
-  const s = stats();
+export default async function Reviews() {
+  const d = await dashboardDemo();
+  const { list, s } = d.run(() => ({ list: reviews(), s: stats() }));
   const happy = list.filter((r) => r.rating >= 4).length;
   return (
     <>

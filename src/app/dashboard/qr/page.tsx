@@ -3,12 +3,14 @@ import { PrintButton } from '@/components/print-button';
 import { PageHead } from '@/components/ui';
 import { origin } from '@/server/origin';
 import { getSetting } from '@/server/settings';
+import { dashboardDemo } from '@/server/context';
 
 export const metadata = { title: 'Table QR code' };
 
 export default async function Qr() {
-  const r = getSetting('restaurant');
-  const url = `${await origin()}/join`;
+  const d = await dashboardDemo();
+  const r = d.run(() => getSetting('restaurant'));
+  const url = `${await origin()}/join?d=${d.id}`;
   const svg = await QRCode.toString(url, { type: 'svg', margin: 0, color: { dark: '#1c1410', light: '#ffffff' } });
   return (
     <>

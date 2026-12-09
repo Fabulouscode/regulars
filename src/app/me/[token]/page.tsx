@@ -5,7 +5,8 @@ import { Gift, Star } from 'lucide-react';
 import { AutoRefresh } from '@/components/auto-refresh';
 import { ShareLink } from '@/components/share-link';
 import { dateShort, first, time } from '@/lib/format';
-import { inbox, runAutomations } from '@/server/loyalty';
+import { demoFromToken } from '@/server/context';
+import { inbox } from '@/server/loyalty';
 import { origin } from '@/server/origin';
 import { getSetting } from '@/server/settings';
 
@@ -14,11 +15,11 @@ export const metadata: Metadata = { title: 'My rewards', robots: { index: false 
 
 export default async function Me({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ welcome?: string }> }) {
   const { token } = await params;
-  runAutomations();
-  const data = inbox(token);
-  if (!data) notFound();
-  const { customer: c, messages, rewards, now } = data;
-  const r = getSetting('restaurant');
+  const d = demoFromToken(token);
+  const data = d?.run(() => ({ box: inbox(token), r: getSetting('restaurant') }));
+  if (!data?.box) notFound();
+  const { customer: c, messages, rewards, now } = data.box;
+  const { r } = data;
   const base = await origin();
   const open = rewards.filter((w) => !w.redeemed_at && w.expires_at >= now);
   const welcome = (await searchParams).welcome === '1';

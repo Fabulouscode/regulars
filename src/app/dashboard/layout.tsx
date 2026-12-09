@@ -1,15 +1,14 @@
 import Link from 'next/link';
 import { Nav } from '@/components/nav';
 import { DemoClock } from '@/components/demo-clock';
-import { ensureSeeded, runAutomations } from '@/server/loyalty';
+import { dashboardDemo } from '@/server/context';
 import { getSetting } from '@/server/settings';
 
 export const dynamic = 'force-dynamic';
 
-export default function DashboardLayout({ children }: { children: React.ReactNode }) {
-  ensureSeeded();
-  runAutomations();
-  const r = getSetting('restaurant');
+export default async function DashboardLayout({ children }: { children: React.ReactNode }) {
+  const d = await dashboardDemo();
+  const r = d.run(() => getSetting('restaurant'));
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[232px_1fr]">
       <aside className="border-b border-zinc-200 bg-white px-4 py-4 lg:sticky lg:top-0 lg:h-dvh lg:border-r lg:border-b-0 lg:py-6">
@@ -20,7 +19,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <div className="mt-5 lg:mt-8"><Nav /></div>
       </aside>
       <div className="min-w-0">
-        <DemoClock />
+        <DemoClock d={d} />
         <main className="mx-auto max-w-6xl px-4 py-8 sm:px-8">{children}</main>
       </div>
     </div>

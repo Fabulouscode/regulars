@@ -5,26 +5,28 @@ import { AutoRefresh } from '@/components/auto-refresh';
 import { Card, PageHead, Stat } from '@/components/ui';
 import { dateShort, kindLabel, pct, time } from '@/lib/format';
 import { db } from '@/server/db';
-import { activity, runAutomations, stats } from '@/server/loyalty';
+import { activity, stats } from '@/server/loyalty';
+import { dashboardDemo } from '@/server/context';
 import { origin } from '@/server/origin';
 import { getSetting, now } from '@/server/settings';
 
 const count = (q: string) => (db.prepare(q).get(now()) as { n: number }).n;
 
 export default async function Overview() {
-  runAutomations();
-  const s = stats();
-  const feed = activity(10);
-  const r = getSetting('restaurant');
-  const joinUrl = `${await origin()}/join`;
+  const d = await dashboardDemo();
+  const joinUrl = `${await origin()}/join?d=${d.id}`;
+  const { s, feed, r, sent } = d.run(() => ({
+    s: stats(), feed: activity(10), r: getSetting('restaurant'),
+    sent: Object.fromEntries(['welcome', 'feedback', 'reminder', 'birthday%', 'friend_unlock'].map((k) => [k, count(`select count(*) n from messages where kind like '${k}' and at <= ?`)])),
+  }));
   const qr = await QRCode.toString(joinUrl, { type: 'svg', margin: 0, color: { dark: '#18181b', light: '#ffffff' } });
   const max = Math.max(1, ...s.daily.map((d) => Math.max(d.joined, d.visits)));
   const automations = [
-    { icon: Gift, name: 'Welcome offer', when: 'Instantly after they scan', n: count("select count(*) n from messages where kind = 'welcome' and at <= ?") },
-    { icon: MessageSquareHeart, name: 'Feedback and Google review', when: '90 minutes after their meal', n: count("select count(*) n from messages where kind = 'feedback' and at <= ?") },
-    { icon: RefreshCcw, name: '“We still owe you” reminder', when: 'Day 7, if the offer isn’t used', n: count("select count(*) n from messages where kind = 'reminder' and at <= ?") },
-    { icon: Cake, name: 'Birthday treat', when: 'A week before, and on the day', n: count("select count(*) n from messages where kind like 'birthday%' and at <= ?") },
-    { icon: UserPlus, name: 'Bring a friend', when: `When they reach ${r.friendAt} points`, n: count("select count(*) n from messages where kind = 'friend_unlock' and at <= ?") },
+    { icon: Gift, name: 'Welcome offer', when: 'Instantly after they scan', n: sent.welcome },
+    { icon: MessageSquareHeart, name: 'Feedback and Google review', when: '90 minutes after their meal', n: sent.feedback },
+    { icon: RefreshCcw, name: '“We still owe you” reminder', when: 'Day 7, if the offer isn’t used', n: sent.reminder },
+    { icon: Cake, name: 'Birthday treat', when: 'A week before, and on the day', n: sent['birthday%'] },
+    { icon: UserPlus, name: 'Bring a friend', when: `When they reach ${r.friendAt} points`, n: sent.friend_unlock },
   ];
 
   return (
@@ -73,7 +75,7 @@ export default async function Overview() {
               <div className="mx-auto w-40" dangerouslySetInnerHTML={{ __html: qr }} />
               <p className="mt-3 text-sm font-medium">Scan with your phone</p>
               <p className="mt-1 text-xs text-zinc-500">Join as a guest and watch the messages arrive.</p>
-              <Link href="/join" target="_blank" className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-ember-700"><Smartphone className="size-3.5" />Or open the guest page here</Link>
+              <Link href={`/join?d=${d.id}`} target="_blank" className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-ember-700"><Smartphone className="size-3.5" />Or open the guest page here</Link>
             </div>
           </Card>
           <Card title="Live activity">

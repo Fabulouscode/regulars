@@ -1,17 +1,21 @@
 import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
 import { JoinForm } from '@/components/join-form';
-import { ensureSeeded } from '@/server/loyalty';
+import { isDemoId } from '@/lib/demo-id';
+import { demo } from '@/server/context';
 import { getSetting } from '@/server/settings';
 import { db } from '@/server/db';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'Join' };
 
-export default async function JoinPage({ searchParams }: { searchParams: Promise<{ ref?: string }> }) {
-  ensureSeeded();
-  const r = getSetting('restaurant');
-  const { ref } = await searchParams;
-  const inviter = ref ? db.prepare('select name from customers where referral_code = ?').get(ref.toUpperCase()) as { name: string } | undefined : undefined;
+export default async function JoinPage({ searchParams }: { searchParams: Promise<{ ref?: string; d?: string }> }) {
+  const { ref, d } = await searchParams;
+  if (!isDemoId(d)) notFound();
+  const { r, inviter } = demo(d).run(() => ({
+    r: getSetting('restaurant'),
+    inviter: ref ? db.prepare('select name from customers where referral_code = ?').get(ref.toUpperCase()) as { name: string } | undefined : undefined,
+  }));
   return (
     <main className="min-h-dvh bg-[#1c1410] text-white">
       <div className="mx-auto flex min-h-dvh max-w-md flex-col px-6 pt-10 pb-8">
@@ -32,7 +36,7 @@ export default async function JoinPage({ searchParams }: { searchParams: Promise
             </>
           )}
         </div>
-        <JoinForm ref_={ref ?? ''} />
+        <JoinForm ref_={ref ?? ''} demo={d} />
         <p className="mt-auto pt-8 text-center text-[11px] text-white/40">Powered by Regulars · ConceptLab</p>
       </div>
     </main>

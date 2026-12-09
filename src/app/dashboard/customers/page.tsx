@@ -2,16 +2,17 @@ import Link from 'next/link';
 import { Star } from 'lucide-react';
 import { Card, PageHead, Pill, input } from '@/components/ui';
 import { dateShort } from '@/lib/format';
-import { customerList, runAutomations } from '@/server/loyalty';
+import { customerList } from '@/server/loyalty';
+import { dashboardDemo } from '@/server/context';
 
 export const metadata = { title: 'Customers' };
 const th = 'px-5 py-2.5 text-left text-xs font-medium text-zinc-500';
 const td = 'px-5 py-3';
 
 export default async function Customers({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
-  runAutomations();
+  const d = await dashboardDemo();
   const { q = '' } = await searchParams;
-  const rows = customerList(q);
+  const rows = d.run(() => customerList(q));
   return (
     <>
       <PageHead title="Customers" subtitle={`${rows.length} people who scanned the table QR code.`}>

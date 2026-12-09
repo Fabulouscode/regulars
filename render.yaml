@@ -14,3 +14,5 @@ services:
         value: "22"
       - key: NODE_ENV
         value: production
+      - key: DEMO_PASSWORD
+        sync: false

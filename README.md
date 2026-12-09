@@ -18,8 +18,14 @@ npm install
 npm run build && npm start          # http://localhost:3000
 ```
 
-The SQLite database lives in `.data/regulars.db` and is created with 36 sample customers on first visit.
-Delete the file (or use **Settings → Reset demo**) to start again.
+Each demo is a SQLite file in `.data/demos/`, created with 36 sample customers on first visit.
+Use **Settings → Reset demo** to start again.
+
+## Password and separate demos
+
+Set `DEMO_PASSWORD` to require a password for the dashboard (guest pages stay open). Each browser that opens the
+dashboard gets its own demo, with its own sample customers, clock and settings; the QR code and guest links carry
+that demo's id, so a client's phone joins the right one. Demos unused for 3 days are deleted.
 
 ## Showing it
 
@@ -35,5 +41,5 @@ Delete the file (or use **Settings → Reset demo**) to start again.
 ## Test
 
 ```bash
-BASE_URL=http://localhost:3000 npm run test:demo   # the whole story, 18 checks
+BASE_URL=http://localhost:3000 DEMO_PASSWORD=... npm run test:demo   # the whole story, 22 checks
 ```

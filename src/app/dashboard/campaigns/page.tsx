@@ -3,18 +3,21 @@ import { CampaignForm } from '@/components/campaign-form';
 import { Card, PageHead } from '@/components/ui';
 import { dateTime, pct, time } from '@/lib/format';
 import { db } from '@/server/db';
-import { campaignList, runAutomations } from '@/server/loyalty';
+import { campaignList } from '@/server/loyalty';
+import { dashboardDemo } from '@/server/context';
 import { getSetting, now } from '@/server/settings';
 
 export const metadata = { title: 'Campaigns' };
 
-export default function Campaigns() {
-  runAutomations();
-  const list = campaignList();
-  const { n: audience } = db.prepare('select count(*) n from customers where consent = 1').get() as { n: number };
-  const { n: total } = db.prepare('select count(*) n from customers').get() as { n: number };
-  const r = getSetting('restaurant');
-  const at = now();
+export default async function Campaigns() {
+  const d = await dashboardDemo();
+  const { list, audience, total, r, at } = d.run(() => ({
+    list: campaignList(),
+    audience: (db.prepare('select count(*) n from customers where consent = 1').get() as { n: number }).n,
+    total: (db.prepare('select count(*) n from customers').get() as { n: number }).n,
+    r: getSetting('restaurant'),
+    at: now(),
+  }));
   return (
     <>
       <AutoRefresh every={4000} />

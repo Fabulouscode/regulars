@@ -1,29 +1,67 @@
 import 'server-only';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import Database from 'better-sqlite3';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const file = process.env.DB_FILE ?? path.join(process.cwd(), '.data', 'regulars.db');
-fs.mkdirSync(path.dirname(file), { recursive: true });
+// Every demo has its own database file, so presenters never see each other's guests or clock.
+const dir = process.env.DATA_DIR ?? path.join(process.cwd(), '.data', 'demos');
+const KEEP_DAYS = 3;
 
-const g = globalThis as unknown as { __regularsDb?: Database.Database };
+type Store = { id: string; db: Database.Database };
+const als = new AsyncLocalStorage<Store>();
+const g = globalThis as unknown as { __regularsDemos?: Map<string, Database.Database> };
+const open_ = (g.__regularsDemos ??= new Map());
 
-function open() {
-  if (g.__regularsDb) return g.__regularsDb;
-  const d = new Database(file);
+import { isDemoId } from '@/lib/demo-id';
+
+export { isDemoId };
+const fileOf = (id: string) => path.join(dir, `${id}.db`);
+export const demoExists = (id: string) => isDemoId(id) && (open_.has(id) || fs.existsSync(fileOf(id)));
+
+function open(id: string) {
+  const cached = open_.get(id);
+  if (cached) return cached;
+  fs.mkdirSync(dir, { recursive: true });
+  if (!fs.existsSync(fileOf(id))) prune();
+  const d = new Database(fileOf(id));
   d.pragma('busy_timeout = 5000');
   d.pragma('journal_mode = WAL');
   d.pragma('foreign_keys = ON');
   migrate(d);
-  return (g.__regularsDb = d);
+  open_.set(id, d);
+  return d;
 }
 
-// Opened on first use, so build workers that only import this module never touch the file.
+function prune() {
+  const cutoff = Date.now() - KEEP_DAYS * 864e5;
+  const files = new Map<string, string[]>();
+  for (const f of fs.readdirSync(dir)) files.set(f.split('.')[0], [...(files.get(f.split('.')[0]) ?? []), path.join(dir, f)]);
+  for (const [id, paths] of files) {
+    if (Math.max(...paths.map((p) => fs.statSync(p).mtimeMs)) >= cutoff) continue;
+    open_.get(id)?.close();
+    open_.delete(id);
+    for (const p of paths) fs.rmSync(p, { force: true });
+  }
+}
+
+export function inDemo<T>(id: string, fn: () => T): T {
+  if (!isDemoId(id)) throw new Error('Invalid demo id');
+  return als.run({ id, db: open(id) }, fn);
+}
+
+export const currentDemoId = () => {
+  const s = als.getStore();
+  if (!s) throw new Error('No demo selected');
+  return s.id;
+};
+
 export const db = new Proxy({} as Database.Database, {
   get(_, key) {
-    const d = open();
-    const v = Reflect.get(d, key);
-    return typeof v === 'function' ? v.bind(d) : v;
+    const s = als.getStore();
+    if (!s) throw new Error('No demo selected');
+    const v = Reflect.get(s.db, key);
+    return typeof v === 'function' ? v.bind(s.db) : v;
   },
 });
 

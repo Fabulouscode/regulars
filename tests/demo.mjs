@@ -5,6 +5,7 @@ import puppeteer from 'puppeteer-core';
 const B = process.env.BASE_URL ?? 'http://localhost:3500';
 const CHROME = process.env.CHROME_PATH ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const SHOTS = process.env.SHOTS;
+const PASSWORD = process.env.DEMO_PASSWORD ?? '';
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const results = [];
 const check = (name, ok, detail = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`); };
@@ -25,16 +26,35 @@ const clock = async (p, label) => { await go(p, '/dashboard'); await click(p, la
 const kinds = (p) => p.$$eval('[data-message]', (els) => els.map((e) => e.dataset.message));
 const bday = new Date(Date.now() + 20 * 864e5).toISOString().slice(0, 10);
 
+async function presenter() {
+  const p = await page(false);
+  await go(p, '/dashboard');
+  if (PASSWORD) {
+    await p.type('input[name=password]', PASSWORD);
+    await Promise.all([p.waitForNavigation({ waitUntil: 'networkidle0' }), click(p, 'Continue')]);
+  }
+  return p;
+}
+
 try {
-  const dash = await page(false);
+  if (PASSWORD) {
+    const anon = await page(false);
+    await go(anon, '/dashboard');
+    check('dashboard asks for the password', anon.url().includes('/login'));
+    await anon.type('input[name=password]', 'wrong-password');
+    await click(anon, 'Continue'); await wait(1500);
+    check('a wrong password is refused', (await text(anon)).includes('isn’t right'));
+  }
+  const dash = await presenter();
   await go(dash, '/dashboard/settings');
   await click(dash, 'Reset demo'); await wait(2000);
   await go(dash, '/dashboard');
   check('dashboard loads with sample customers', (await text(dash)).includes('Customers') && /\n36\n/.test(await text(dash)));
   await shot(dash, '01-dashboard');
 
+  const joinUrl = await dash.$eval('a[href^="/join?d="]', (e) => e.href);
   const emily = await page(true);
-  await go(emily, '/join');
+  await go(emily, joinUrl);
   await shot(emily, '02-join');
   await emily.type('input[name=name]', 'Emily Johnson');
   await emily.type('input[name=email]', 'emily@example.com');
@@ -113,6 +133,13 @@ try {
   await shot(dash, '11-qr');
   await go(dash, '/dashboard');
   await shot(dash, '12-dashboard-after');
+  const other = await presenter();
+  await go(other, '/dashboard/customers');
+  const t2 = await text(other);
+  check('another presenter gets their own separate demo', !t2.includes('Emily Johnson') && t2.includes('36 people'));
+  await go(other, '/dashboard/campaigns');
+  check('their campaigns are separate too', (await text(other)).includes('No campaigns yet'));
+
   check('no page errors', errors.length === 0, errors.slice(0, 2).join(' | '));
 } finally {
   await browser.close();
