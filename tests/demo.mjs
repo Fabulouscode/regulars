@@ -1,0 +1,122 @@
+// Walks through the whole demo story in a browser. Run against a server started with a fresh database.
+import fs from 'node:fs';
+import puppeteer from 'puppeteer-core';
+
+const B = process.env.BASE_URL ?? 'http://localhost:3500';
+const CHROME = process.env.CHROME_PATH ?? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+const SHOTS = process.env.SHOTS;
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const results = [];
+const check = (name, ok, detail = '') => { results.push(ok); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? `  (${detail})` : ''}`); };
+
+const browser = await puppeteer.launch({ executablePath: CHROME, headless: true });
+const errors = [];
+async function page(mobile) {
+  const p = await (await browser.createBrowserContext()).newPage();
+  await p.setViewport(mobile ? { width: 390, height: 844, deviceScaleFactor: 2, isMobile: true } : { width: 1440, height: 960 });
+  p.on('pageerror', (e) => errors.push(e.message));
+  return p;
+}
+const go = (p, u) => p.goto(u.startsWith('http') ? u : B + u, { waitUntil: 'networkidle0', timeout: 60000 });
+const text = (p) => p.evaluate(() => document.body.innerText);
+const click = (p, label) => p.evaluate((l) => { const all = [...document.querySelectorAll('button, a')]; (all.find((b) => b.textContent.trim() === l) ?? all.find((b) => b.textContent.trim().startsWith(l))).click(); }, label);
+const shot = async (p, name) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: `${SHOTS}/${name}.png` }); } };
+const clock = async (p, label) => { await go(p, '/dashboard'); await click(p, label); await wait(1500); };
+const kinds = (p) => p.$$eval('[data-message]', (els) => els.map((e) => e.dataset.message));
+const bday = new Date(Date.now() + 20 * 864e5).toISOString().slice(0, 10);
+
+try {
+  const dash = await page(false);
+  await go(dash, '/dashboard/settings');
+  await click(dash, 'Reset demo'); await wait(2000);
+  await go(dash, '/dashboard');
+  check('dashboard loads with sample customers', (await text(dash)).includes('Customers') && /\n36\n/.test(await text(dash)));
+  await shot(dash, '01-dashboard');
+
+  const emily = await page(true);
+  await go(emily, '/join');
+  await shot(emily, '02-join');
+  await emily.type('input[name=name]', 'Emily Johnson');
+  await emily.type('input[name=email]', 'emily@example.com');
+  await emily.type('input[name=phone]', '+2348031234567');
+  await emily.$eval('input[name=birthday]', (e, v) => { e.value = v; }, bday);
+  await Promise.all([emily.waitForNavigation({ waitUntil: 'networkidle0' }), click(emily, 'Get my reward')]);
+  const code = await emily.$eval('[data-reward=welcome] [data-code]', (e) => e.textContent).catch(() => '');
+  check('Emily gets her welcome code at once', /^APP-[A-Z2-9]{4}$/.test(code), code);
+  await shot(emily, '03-welcome');
+  const meUrl = emily.url().split('?')[0];
+
+  await go(dash, '/dashboard');
+  check('dashboard shows Emily joining', (await dash.$eval('[data-feed]', (e) => e.innerText)).includes('Emily Johnson'));
+
+  await clock(dash, '+2 hours');
+  await go(emily, meUrl);
+  check('feedback request arrives after the meal', (await kinds(emily)).includes('feedback'));
+  await click(emily, 'Rate your visit'); await emily.waitForSelector('[role=radiogroup]');
+  await emily.click('[aria-label="5 stars"]'); await click(emily, 'Send');
+  await emily.waitForSelector('[data-result]');
+  check('5 stars leads to a Google review', (await emily.$eval('[data-result]', (e) => e.dataset.result)) === 'review');
+  await shot(emily, '04-review');
+
+  await clock(dash, '+7 days');
+  await go(emily, meUrl);
+  check('day-7 “we still owe you” reminder', (await kinds(emily)).includes('reminder'));
+  await shot(emily, '05-reminder');
+
+  await go(dash, '/dashboard/redeem');
+  await dash.type('input[name=code]', code.toLowerCase());
+  await click(dash, 'Redeem'); await dash.waitForSelector('[role=status]');
+  check('staff redeem the code', (await text(dash)).includes('redeemed for Emily Johnson'));
+  await shot(dash, '06-redeem');
+  await dash.type('input[name=code]', code); await click(dash, 'Redeem'); await wait(1200);
+  check('a code can only be used once', (await text(dash)).includes('already used'));
+
+  await go(emily, meUrl);
+  const k = await kinds(emily);
+  check('visit thanks and bring-a-friend unlocked', k.includes('visit') && k.includes('friend_unlock'), k.join(','));
+  const invite = await emily.$eval('[data-invite]', (e) => e.href);
+  await shot(emily, '07-friend-unlock');
+
+  const grace = await page(true);
+  await go(grace, invite);
+  check('friend sees who invited them', (await text(grace)).includes('Emily invited you'));
+  await grace.type('input[name=name]', 'Grace Adeyemi');
+  await grace.type('input[name=email]', 'grace@example.com');
+  await grace.type('input[name=phone]', '+2348039876543');
+  await grace.$eval('input[name=birthday]', (e) => { e.value = '1994-03-18'; });
+  await Promise.all([grace.waitForNavigation({ waitUntil: 'networkidle0' }), click(grace, 'Get my reward')]);
+  check('friend gets the shared discount', !!(await grace.$('[data-reward=friend]')));
+  await go(emily, meUrl);
+  check('Emily is told her friend joined', (await kinds(emily)).includes('friend_joined'));
+
+  await go(dash, '/dashboard');
+  await click(dash, 'Emily’s birthday'); await wait(1500);
+  await go(emily, meUrl);
+  check('birthday treat a week before', (await kinds(emily)).some((x) => x.startsWith('birthday_soon')) && !!(await emily.$('[data-reward=birthday]')));
+  await shot(emily, '08-birthday');
+
+  await go(dash, '/dashboard/campaigns');
+  await click(dash, 'Send to'); await wait(2000);
+  check('campaign goes only to subscribers', /Sent to 3\d customers who agreed/.test(await text(dash)));
+  await go(emily, meUrl);
+  check('Emily receives the campaign offer', (await kinds(emily)).includes('campaign'));
+  await clock(dash, '+1 day');
+  await go(dash, '/dashboard/campaigns');
+  const came = Number(await dash.$eval('[data-redeemed]', (e) => e.textContent));
+  check('customers come in for the offer', came > 0, `${came} came in`);
+  await shot(dash, '09-campaign');
+
+  await go(dash, '/dashboard/customers');
+  await shot(dash, '10-customers');
+  await go(dash, '/dashboard/qr');
+  check('printable table QR card', !!(await dash.$('svg')));
+  await shot(dash, '11-qr');
+  await go(dash, '/dashboard');
+  await shot(dash, '12-dashboard-after');
+  check('no page errors', errors.length === 0, errors.slice(0, 2).join(' | '));
+} finally {
+  await browser.close();
+}
+const failed = results.filter((r) => !r).length;
+console.log(`\n${results.length - failed}/${results.length} checks passed`);
+process.exit(failed ? 1 : 0);

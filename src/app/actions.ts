@@ -1,0 +1,103 @@
+'use server';
+
+import { revalidatePath } from 'next/cache';
+import { redirect } from 'next/navigation';
+import { z } from 'zod';
+import { LoyaltyError, join, leaveFeedback, redeem, runAutomations, seed, sendCampaign } from '@/server/loyalty';
+import { DAY, HOUR, advance, getSetting, setSetting } from '@/server/settings';
+
+export type State = { error?: string; ok?: string; values?: Record<string, string>; review?: string } | undefined;
+
+const joinInput = z.object({
+  name: z.string().trim().min(2, 'Please enter your name.').max(80),
+  email: z.string().trim().email('Please enter a valid email address.'),
+  phone: z.string().trim().regex(/^\+?[\d\s-]{7,18}$/, 'Please enter a valid phone number.'),
+  birthday: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Please enter your birthday.'),
+  consent: z.boolean(),
+  ref: z.string().max(12).optional(),
+});
+
+export async function joinAction(_: State, form: FormData): Promise<State> {
+  const values = Object.fromEntries(['name', 'email', 'phone', 'birthday', 'ref'].map((k) => [k, String(form.get(k) ?? '')]));
+  const parsed = joinInput.safeParse({ ...values, ref: values.ref || undefined, consent: form.get('consent') === 'on' });
+  if (!parsed.success) return { error: parsed.error.issues[0].message, values };
+  const token = join(parsed.data);
+  redirect(`/me/${token}?welcome=1`);
+}
+
+export async function redeemAction(_: State, form: FormData): Promise<State> {
+  try {
+    const r = redeem(String(form.get('code') ?? ''));
+    revalidatePath('/dashboard', 'layout');
+    return { ok: `${r.title} redeemed for ${r.name}. They now have ${r.points} points.` };
+  } catch (e) {
+    if (e instanceof LoyaltyError) return { error: e.message };
+    throw e;
+  }
+}
+
+export async function feedbackAction(_: State, form: FormData): Promise<State> {
+  try {
+    const r = leaveFeedback(String(form.get('token')), Number(form.get('rating')), String(form.get('comment') ?? ''));
+    return r.review ? { ok: 'review', review: r.url } : { ok: 'private' };
+  } catch (e) {
+    if (e instanceof LoyaltyError) return { error: e.message };
+    throw e;
+  }
+}
+
+const campaignInput = z.object({
+  name: z.string().trim().min(3, 'Give the campaign a name.').max(60),
+  body: z.string().trim().min(10, 'Write the message customers will receive.').max(300),
+  offer: z.string().trim().min(3, 'Describe the offer, e.g. “Buy one, get one free wings”.').max(60),
+  startHour: z.coerce.number().int().min(0).max(23),
+  endHour: z.coerce.number().int().min(1).max(24),
+}).refine((v) => v.endHour > v.startHour, { message: 'The offer must end after it starts.' });
+
+export async function campaignAction(_: State, form: FormData): Promise<State> {
+  const values = Object.fromEntries(['name', 'body', 'offer', 'startHour', 'endHour'].map((k) => [k, String(form.get(k) ?? '')]));
+  const parsed = campaignInput.safeParse(values);
+  if (!parsed.success) return { error: parsed.error.issues[0].message, values };
+  try {
+    const r = sendCampaign(parsed.data);
+    revalidatePath('/dashboard', 'layout');
+    return { ok: `Sent to ${r.audience} customers who agreed to receive offers.` };
+  } catch (e) {
+    if (e instanceof LoyaltyError) return { error: e.message, values };
+    throw e;
+  }
+}
+
+const JUMPS: Record<string, number> = { '1h': 2 * HOUR, '1d': DAY, '7d': 7 * DAY };
+
+export async function clockAction(form: FormData) {
+  const jump = String(form.get('jump'));
+  if (jump === 'reset') setSetting('clock', { offset: 0 });
+  else if (jump.startsWith('to:')) advance(Math.max(0, Number(jump.slice(3)) - Date.now() - getSetting('clock').offset));
+  else advance(JUMPS[jump] ?? 0);
+  runAutomations();
+  revalidatePath('/', 'layout');
+}
+
+export async function resetAction() {
+  seed();
+  revalidatePath('/', 'layout');
+  redirect('/dashboard');
+}
+
+export async function settingsAction(_: State, form: FormData): Promise<State> {
+  const r = getSetting('restaurant');
+  const name = String(form.get('name') ?? '').trim();
+  if (name.length < 2) return { error: 'Enter the restaurant’s name.' };
+  setSetting('restaurant', {
+    ...r,
+    name,
+    city: String(form.get('city') ?? '').trim() || r.city,
+    welcomeOffer: String(form.get('welcomeOffer') ?? '').trim() || r.welcomeOffer,
+    birthdayOffer: String(form.get('birthdayOffer') ?? '').trim() || r.birthdayOffer,
+    friendOffer: String(form.get('friendOffer') ?? '').trim() || r.friendOffer,
+    reviewUrl: String(form.get('reviewUrl') ?? '').trim() || r.reviewUrl,
+  });
+  revalidatePath('/', 'layout');
+  return { ok: 'Saved.' };
+}
