@@ -65,6 +65,19 @@ try {
   check('Emily gets her welcome code at once', /^APP-[A-Z2-9]{4}$/.test(code), code);
   await shot(emily, '03-welcome');
   const meUrl = emily.url().split('?')[0];
+  const man = await emily.evaluate(async () => { const h = document.querySelector('link[rel=manifest]')?.getAttribute('href'); return h ? (await fetch(h)).json() : null; });
+  check('guest page has an app manifest named after the restaurant', man?.name === 'Ember & Oak Grill' && man.start_url === new URL(meUrl).pathname, man?.name);
+  const icon = await emily.evaluate(async (src) => (await fetch(src)).headers.get('content-type'), man.icons[0].src);
+  check('app icon renders', icon === 'image/png', icon);
+  const cdp = await emily.createCDPSession();
+  const { installabilityErrors } = await cdp.send('Page.getInstallabilityErrors');
+  const blockers = installabilityErrors.map((e) => e.errorId).filter((id) => id !== 'in-incognito');
+  check('Chrome considers it installable', blockers.length === 0, blockers.join(','));
+  const iphone = await page(true);
+  await iphone.setUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1');
+  await go(iphone, meUrl);
+  check('iPhone users are shown how to add it to the home screen', (await text(iphone)).includes('Add to Home Screen'));
+  await shot(iphone, '03b-install-ios');
 
   await go(dash, '/dashboard');
   check('dashboard shows Emily joining', (await dash.$eval('[data-feed]', (e) => e.innerText)).includes('Emily Johnson'));

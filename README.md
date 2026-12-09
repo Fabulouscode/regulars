@@ -27,6 +27,12 @@ Set `DEMO_PASSWORD` to require a password for the dashboard (guest pages stay op
 dashboard gets its own demo, with its own sample customers, clock and settings; the QR code and guest links carry
 that demo's id, so a client's phone joins the right one. Demos unused for 3 days are deleted.
 
+## Install as an app
+
+Guests can add their rewards page to the home screen: it installs under the restaurant's name and icon and opens
+straight to their codes and messages. Android shows an Install button; iPhone shows the Share → Add to Home Screen steps.
+Staff can install the dashboard from the sidebar.
+
 ## Showing it
 
 1. Open `/dashboard` on your laptop. For a phone to scan the QR code, open the dashboard through an address
@@ -41,5 +47,5 @@ that demo's id, so a client's phone joins the right one. Demos unused for 3 days
 ## Test
 
 ```bash
-BASE_URL=http://localhost:3000 DEMO_PASSWORD=... npm run test:demo   # the whole story, 22 checks
+BASE_URL=http://localhost:3000 DEMO_PASSWORD=... npm run test:demo   # the whole story, 26 checks
 ```

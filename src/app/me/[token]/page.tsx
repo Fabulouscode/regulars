@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { Gift, Star } from 'lucide-react';
 import { AutoRefresh } from '@/components/auto-refresh';
 import { ShareLink } from '@/components/share-link';
+import { InstallPrompt } from '@/components/install-prompt';
 import { dateShort, first, time } from '@/lib/format';
 import { demoFromToken } from '@/server/context';
 import { inbox } from '@/server/loyalty';
@@ -11,7 +12,18 @@ import { origin } from '@/server/origin';
 import { getSetting } from '@/server/settings';
 
 export const dynamic = 'force-dynamic';
-export const metadata: Metadata = { title: 'My rewards', robots: { index: false } };
+export async function generateMetadata({ params }: { params: Promise<{ token: string }> }): Promise<Metadata> {
+  const { token } = await params;
+  const r = demoFromToken(token)?.run(() => getSetting('restaurant'));
+  const l = encodeURIComponent(r?.name[0] ?? 'R');
+  return {
+    title: r ? `My rewards · ${r.name}` : 'My rewards',
+    robots: { index: false },
+    manifest: `/me/${token}/manifest.webmanifest`,
+    icons: { apple: `/app-icon/180?l=${l}` },
+    appleWebApp: { capable: true, title: r?.name, statusBarStyle: 'black-translucent' },
+  };
+}
 
 export default async function Me({ params, searchParams }: { params: Promise<{ token: string }>; searchParams: Promise<{ welcome?: string }> }) {
   const { token } = await params;
@@ -37,6 +49,7 @@ export default async function Me({ params, searchParams }: { params: Promise<{ t
         </header>
 
         <div className="flex-1 overflow-y-auto">
+          <InstallPrompt name={r.name} />
           {open.length > 0 && (
             <section className="px-4 pt-4" aria-label="Your rewards">
               <p className="px-1 text-xs font-semibold tracking-wider text-zinc-500 uppercase">Your rewards · show to your server</p>
