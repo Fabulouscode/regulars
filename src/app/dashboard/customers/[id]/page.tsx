@@ -4,19 +4,21 @@ import { ArrowLeft, ExternalLink } from 'lucide-react';
 import { Card, PageHead, Pill, Stat } from '@/components/ui';
 import { dateShort, dateTime, kindLabel } from '@/lib/format';
 import { customerDetail } from '@/server/loyalty';
+import { hasPush } from '@/server/push';
 import { dashboardDemo } from '@/server/context';
 import { now } from '@/server/settings';
 
 export default async function CustomerPage({ params }: { params: Promise<{ id: string }> }) {
   const demo = await dashboardDemo();
   const id = Number((await params).id);
-  const { d, at } = demo.run(() => ({ d: customerDetail(id), at: now() }));
+  const { d, at, push } = demo.run(() => ({ d: customerDetail(id), at: now(), push: hasPush(id) }));
   if (!d) notFound();
   const { customer: c } = d;
   return (
     <>
       <Link href="/dashboard/customers" className="mb-4 inline-flex items-center gap-1.5 text-sm text-zinc-500 hover:text-zinc-900"><ArrowLeft className="size-4" />Customers</Link>
       <PageHead title={c.name} subtitle={`${c.email} · ${c.phone} · birthday ${new Date(c.birthday).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`}>
+        {push && <Pill tone="green">Push notifications on</Pill>}
         {!c.demo && <Link href={`/me/${c.token}`} target="_blank" className="inline-flex items-center gap-1.5 text-sm font-medium text-ember-700">Open their phone view <ExternalLink className="size-4" /></Link>}
       </PageHead>
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">

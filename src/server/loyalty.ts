@@ -2,6 +2,7 @@ import 'server-only';
 import { randomBytes } from 'node:crypto';
 import { currentDemoId, db, type Campaign, type Customer, type Message, type Reward } from './db';
 import { DAY, HOUR, getSetting, now, setSetting } from './settings';
+import { notify } from './push';
 
 export class LoyaltyError extends Error {}
 
@@ -13,6 +14,12 @@ const first = (name: string) => name.trim().split(/\s+/)[0];
 function send(customerId: number, kind: string, body: string, at = now(), extra: { link?: string; label?: string; campaignId?: number; channel?: string } = {}) {
   db.prepare('insert into messages (customer_id, kind, channel, body, link, link_label, at, campaign_id) values (?, ?, ?, ?, ?, ?, ?, ?)')
     .run(customerId, kind, extra.channel ?? 'sms', body, extra.link ?? null, extra.label ?? null, at, extra.campaignId ?? null);
+  if (at > now() + 60_000) return;
+  const c = db.prepare('select token, demo from customers where id = ?').get(customerId) as { token: string; demo: number };
+  if (c.demo) return;
+  const r = getSetting('restaurant');
+  const url = extra.link?.startsWith('/me/') ? extra.link : `/me/${c.token}`;
+  notify(customerId, { title: r.name, body, url, icon: `/app-icon/192?l=${encodeURIComponent(r.name[0])}` });
 }
 
 function reward(customerId: number, kind: string, prefix: string, title: string, expiresAt: number, campaignId: number | null = null, plannedAt: number | null = null) {

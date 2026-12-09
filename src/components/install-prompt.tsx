@@ -42,7 +42,7 @@ export function InstallPrompt({ name, tone = 'guest' }: { name: string; tone?: '
       <p className="text-sm font-semibold">Keep {name} on your phone</p>
       {ios ? (
         <p className="mt-1 text-xs leading-relaxed text-white/70">
-          Tap <Share className="inline size-3.5 -translate-y-px" /> <b className="text-white">Share</b>, then <SquarePlus className="inline size-3.5 -translate-y-px" /> <b className="text-white">Add to Home Screen</b>. Your rewards will be one tap away.
+          Tap <Share className="inline size-3.5 -translate-y-px" /> <b className="text-white">Share</b>, then <SquarePlus className="inline size-3.5 -translate-y-px" /> <b className="text-white">Add to Home Screen</b>. Then open it from your home screen to get your rewards and notifications.
         </p>
       ) : (
         <>

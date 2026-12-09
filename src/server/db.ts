@@ -97,6 +97,10 @@ create table if not exists feedback (
 );
 create index if not exists messages_customer on messages(customer_id, at);
 create index if not exists rewards_customer on rewards(customer_id);
+create table if not exists push_subscriptions (
+  id integer primary key, customer_id integer not null references customers(id) on delete cascade,
+  endpoint text not null unique, keys text not null, created_at integer not null
+);
 `);
 
 export type Customer = {

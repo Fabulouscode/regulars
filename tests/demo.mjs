@@ -79,10 +79,31 @@ try {
   check('iPhone users are shown how to add it to the home screen', (await text(iphone)).includes('Add to Home Screen'));
   await shot(iphone, '03b-install-ios');
 
+  const phone = await browser.defaultBrowserContext().newPage();
+  await phone.setViewport({ width: 390, height: 844, isMobile: true });
+  phone.on('pageerror', (e) => errors.push(e.message));
+  await go(phone, meUrl);
+  await phone.waitForSelector('[data-push]');
+  check('guest is offered notifications', (await phone.$eval('[data-push]', (e) => e.dataset.push)) === 'ask');
+  await browser.defaultBrowserContext().overridePermissions(B, ['notifications']);
+  await click(phone, 'Turn on');
+  await phone.waitForSelector('[data-push=on]', { timeout: 20000 }).catch(() => {});
+  check('turning on notifications registers the phone', !!(await phone.$('[data-push=on]')));
+  await shot(phone, '03c-push-on');
+  const token = new URL(meUrl).pathname.split('/')[2];
+  const bad = await fetch(B + '/api/push', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: 'abcdefghij-nope', subscription: { endpoint: 'https://example.com/x', keys: { p256dh: 'x', auth: 'y' } } }) });
+  check('unknown guests cannot subscribe', bad.status === 404, token.slice(0, 4));
+
   await go(dash, '/dashboard');
   check('dashboard shows Emily joining', (await dash.$eval('[data-feed]', (e) => e.innerText)).includes('Emily Johnson'));
 
   await clock(dash, '+2 hours');
+  let shown = [];
+  for (let i = 0; i < 20 && !shown.length; i++) {
+    await wait(1000);
+    shown = await phone.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => n.title + ': ' + n.body));
+  }
+  check('the feedback request arrives as a phone notification', shown.some((t) => t.includes('How was everything')), shown[0]);
   await go(emily, meUrl);
   check('feedback request arrives after the meal', (await kinds(emily)).includes('feedback'));
   await click(emily, 'Rate your visit'); await emily.waitForSelector('[role=radiogroup]');

@@ -33,6 +33,11 @@ Guests can add their rewards page to the home screen: it installs under the rest
 straight to their codes and messages. Android shows an Install button; iPhone shows the Share → Add to Home Screen steps.
 Staff can install the dashboard from the sidebar.
 
+Guests can also turn on push notifications: every message the restaurant sends (welcome, feedback request, reminder,
+birthday, friend joined, campaign) then appears on their phone, including ones triggered by the demo clock. On iPhone
+this works only after adding the app to the home screen (iOS 16.4+). Keys are generated into `.data/vapid.json`;
+set `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` to keep subscriptions across redeploys.
+
 ## Showing it
 
 1. Open `/dashboard` on your laptop. For a phone to scan the QR code, open the dashboard through an address
@@ -47,5 +52,5 @@ Staff can install the dashboard from the sidebar.
 ## Test
 
 ```bash
-BASE_URL=http://localhost:3000 DEMO_PASSWORD=... npm run test:demo   # the whole story, 26 checks
+BASE_URL=http://localhost:3000 DEMO_PASSWORD=... npm run test:demo   # the whole story, 30 checks
 ```

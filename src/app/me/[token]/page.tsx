@@ -5,6 +5,8 @@ import { Gift, Star } from 'lucide-react';
 import { AutoRefresh } from '@/components/auto-refresh';
 import { ShareLink } from '@/components/share-link';
 import { InstallPrompt } from '@/components/install-prompt';
+import { NotifyButton } from '@/components/notify-button';
+import { vapidPublicKey } from '@/server/push';
 import { dateShort, first, time } from '@/lib/format';
 import { demoFromToken } from '@/server/context';
 import { inbox } from '@/server/loyalty';
@@ -50,6 +52,7 @@ export default async function Me({ params, searchParams }: { params: Promise<{ t
 
         <div className="flex-1 overflow-y-auto">
           <InstallPrompt name={r.name} />
+          <NotifyButton token={token} publicKey={vapidPublicKey()} name={r.name} />
           {open.length > 0 && (
             <section className="px-4 pt-4" aria-label="Your rewards">
               <p className="px-1 text-xs font-semibold tracking-wider text-zinc-500 uppercase">Your rewards · show to your server</p>
