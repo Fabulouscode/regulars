@@ -1,0 +1,16 @@
+# Render Blueprint for the Regulars demo (https://render.com/docs/blueprint-spec).
+# Free plan: the service sleeps when idle and its disk is reset on restart, so the demo
+# starts fresh with sample customers after each wake-up.
+services:
+  - type: web
+    name: regulars-demo
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /join
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
